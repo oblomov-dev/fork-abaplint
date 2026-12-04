@@ -38,6 +38,22 @@ export class ObjectOriented {
     this.scope.addListPrefix(idef.getAttributes().getStatic(), name + "~");
     this.scope.addListPrefix(idef.getAttributes().getInstance(), name + "~");
 
+    // aliases defined in the interface, ie. "lif~alias"
+    for (const alias of idef.getAliases()) {
+      const [compInterface, compName] = alias.getComponent().split("~");
+      const compDef = this.scope.findObjectDefinition(compInterface);
+      const n = name + "~" + alias.getName();
+      const attribute = this.searchAttributeName(compDef, compName) ?? this.searchConstantName(compDef, compName);
+      if (attribute) {
+        this.scope.addNamedIdentifier(n, attribute);
+        continue;
+      }
+      const type = this.searchTypeName(compDef, compName);
+      if (type) {
+        this.scope.addTypeNamed(n, type);
+      }
+    }
+
     for (const i of idef.getImplementing()) {
       if (ignore.includes(i.name.toUpperCase())) {
         continue;
@@ -190,20 +206,25 @@ export class ObjectOriented {
 
     const name = foundDef.getName().toUpperCase();
     enclosing = enclosing?.toUpperCase();
-    if (enclosing === undefined || enclosing === name) {
+    if (enclosing === undefined) {
+      return undefined;
+    } else if (enclosing === name) {
+      // in the declaring class, a protected member cannot be reached via a reference typed with a subclass
+      if (visibility === Visibility.Protected
+          && def instanceof ClassDefinition
+          && def.getName().toUpperCase() !== name
+          && this.hasFriendship(def, enclosing) === false) {
+        return "protected";
+      }
       return undefined;
     }
 
-    // friendship with the class used at the call site also gives access to inherited members
-    const visited: string[] = [];
-    let current: IClassDefinition | undefined = def instanceof ClassDefinition ? def : foundDef;
-    while (current !== undefined && visited.includes(current.getName().toUpperCase()) === false) {
-      visited.push(current.getName().toUpperCase());
-      if (this.hasFriendship(current, enclosing)) {
-        return undefined;
-      }
-      const sup: string | undefined = current.getSuperClass();
-      current = sup === undefined ? undefined : this.scope.findClassDefinition(sup);
+    // only the friendship granted by the static type used at the call site counts, it also gives
+    // access to inherited members, while friendship granted by a super class does not apply
+    // when the member is reached via a reference typed with a subclass
+    const staticType: IClassDefinition = def instanceof ClassDefinition ? def : foundDef;
+    if (this.hasFriendship(staticType, enclosing)) {
+      return undefined;
     }
 
     if (visibility === Visibility.Protected) {

@@ -220,6 +220,12 @@ DATA update_rapbo_line TYPE STRUCTURE FOR UPDATE ZDMO_R_RAPG_ProjectTP\\\\Projec
     expectConstantString(identifier, "'2'");
   });
 
+  it("CONSTANTS TYPE string, concatenation with text symbol", () => {
+    const abap = "CONSTANTS foo TYPE string VALUE 'first ' & 'second'(w01).";
+    const identifier = resolveVariable(abap, "foo");
+    expectConstantString(identifier, "'first second'");
+  });
+
   it("CONSTANTS only value", () => {
     const abap = "CONSTANTS moo VALUE 3.";
     const identifier = resolveVariable(abap, "moo");
@@ -1662,6 +1668,87 @@ DATA d_string_table TYPE ty_string_table.`;
     expect(identifier!.getType().getDDICName()).to.equal("ZCHAR1");
   });
 
+  it("DDIC INT1, INT2 and INT4 keep their byte size, also after TYPES", () => {
+    const dtel = (name: string, dataType: string, length: string) => `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_DTEL" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <DD04V>
+    <ROLLNAME>${name}</ROLLNAME>
+    <DDLANGUAGE>E</DDLANGUAGE>
+    <DDTEXT>data element</DDTEXT>
+    <DATATYPE>${dataType}</DATATYPE>
+    <LENG>${length}</LENG>
+   </DD04V>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+    const tabl = `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <DD02V>
+    <TABNAME>ZINTS</TABNAME>
+    <DDLANGUAGE>E</DDLANGUAGE>
+    <TABCLASS>INTTAB</TABCLASS>
+    <DDTEXT>integers</DDTEXT>
+    <EXCLASS>1</EXCLASS>
+   </DD02V>
+   <DD03P_TABLE>
+    <DD03P>
+     <FIELDNAME>ONE</FIELDNAME>
+     <ADMINFIELD>0</ADMINFIELD>
+     <INTTYPE>b</INTTYPE>
+     <INTLEN>000001</INTLEN>
+     <DATATYPE>INT1</DATATYPE>
+     <LENG>000003</LENG>
+     <MASK>  INT1</MASK>
+    </DD03P>
+    <DD03P>
+     <FIELDNAME>TWO</FIELDNAME>
+     <ADMINFIELD>0</ADMINFIELD>
+     <INTTYPE>s</INTTYPE>
+     <INTLEN>000002</INTLEN>
+     <DATATYPE>INT2</DATATYPE>
+     <LENG>000005</LENG>
+     <MASK>  INT2</MASK>
+    </DD03P>
+   </DD03P_TABLE>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+    const files = [
+      {filename: "zint1.dtel.xml", contents: dtel("ZINT1", "INT1", "000003")},
+      {filename: "zint2.dtel.xml", contents: dtel("ZINT2", "INT2", "000005")},
+      {filename: "zint4.dtel.xml", contents: dtel("ZINT4", "INT4", "000010")},
+      {filename: "zints.tabl.xml", contents: tabl},
+      {filename: "zfoobar.prog.abap", contents: `
+TYPES ty_int1 TYPE zint1.
+DATA d_int1 TYPE zint1.
+DATA l_int1 TYPE ty_int1.
+DATA d_int2 TYPE zint2.
+DATA d_int4 TYPE zint4.
+DATA d_i TYPE i.
+DATA d_one TYPE zints-one.
+DATA d_two TYPE zints-two.`}];
+    const expected: [string, number, string, string][] = [
+      ["d_int1", 1, "```b```", "abap.int1"],
+      ["l_int1", 1, "```b```", "abap.int1"],
+      ["d_int2", 2, "```s```", "abap.int2"],
+      ["d_int4", 4, "```i```", "abap.int4"],
+      ["d_i", 4, "```i```", "abap.int4"],
+      ["d_one", 1, "```b```", "abap.int1"],
+      ["d_two", 2, "```s```", "abap.int2"]];
+    for (const [name, bytes, text, cds] of expected) {
+      const type = runMulti(files.slice(), name)!.getType();
+      expect(type, name).to.be.instanceof(Basic.IntegerType);
+      expect((type as Basic.IntegerType).getBytes(), name).to.equal(bytes);
+      expect(type.toText(0), name).to.equal(text);
+      expect(type.toABAP(), name).to.equal("i");
+      expect(type.toCDS(), name).to.equal(cds);
+    }
+  });
+
   it("DATA TYPE DDIC data elements of any data type and table type, keeps the DDIC name, #4610", () => {
     const doma = (name: string, dataType: string, length: string) => `<?xml version="1.0" encoding="utf-8"?>
 <abapGit version="v1.0.0" serializer="LCL_OBJECT_DOMA" serializer_version="v1.0.0">
@@ -2178,6 +2265,56 @@ DESCRIBE TABLE lt_table LINES DATA(lv_lines).`;
     expect(identifier?.getType()).to.be.instanceof(Basic.IntegerType);
   });
 
+  it("DESCRIBE FIELD HELP-ID inline, string", () => {
+    const abap = `
+DATA lv_x TYPE c LENGTH 10.
+DESCRIBE FIELD lv_x HELP-ID DATA(lv_help).`;
+    expectString(resolveVariable(abap, "lv_help"));
+  });
+
+  it("DESCRIBE FIELD EDIT MASK inline, string", () => {
+    const abap = `
+DATA lv_x TYPE c LENGTH 10.
+DESCRIBE FIELD lv_x EDIT MASK DATA(lv_mask).`;
+    expectString(resolveVariable(abap, "lv_mask"));
+  });
+
+  it("DESCRIBE FIELD DECIMALS inline, i", () => {
+    const abap = `
+DATA lv_x TYPE p LENGTH 8 DECIMALS 2.
+DESCRIBE FIELD lv_x DECIMALS DATA(lv_dec).`;
+    expectInteger(resolveVariable(abap, "lv_dec"));
+  });
+
+  it("DESCRIBE FIELD OUTPUT-LENGTH inline, i", () => {
+    const abap = `
+DATA lv_x TYPE c LENGTH 10.
+DESCRIBE FIELD lv_x OUTPUT-LENGTH DATA(lv_olen).`;
+    expectInteger(resolveVariable(abap, "lv_olen"));
+  });
+
+  it("DESCRIBE FIELD TYPE, COMPONENTS and LENGTH inline", () => {
+    const abap = `
+DATA lv_x TYPE c LENGTH 10.
+DESCRIBE FIELD lv_x TYPE DATA(lv_type) COMPONENTS DATA(lv_comp) LENGTH DATA(lv_len) IN CHARACTER MODE.`;
+    expectCharacter(resolveVariable(abap, "lv_type"), 1);
+    expectInteger(resolveVariable(abap, "lv_comp"));
+    expectInteger(resolveVariable(abap, "lv_len"));
+  });
+
+  it("DESCRIBE FIELD, all additions inline, OUTPUT-LENGTH is not LENGTH", () => {
+    const abap = `
+DATA lv_x TYPE c LENGTH 10.
+DESCRIBE FIELD lv_x OUTPUT-LENGTH DATA(lv_olen) EDIT MASK DATA(lv_mask) HELP-ID DATA(lv_help)
+  LENGTH DATA(lv_len) IN BYTE MODE DECIMALS DATA(lv_dec) TYPE DATA(lv_type).`;
+    expectInteger(resolveVariable(abap, "lv_olen"));
+    expectString(resolveVariable(abap, "lv_mask"));
+    expectString(resolveVariable(abap, "lv_help"));
+    expectInteger(resolveVariable(abap, "lv_len"));
+    expectInteger(resolveVariable(abap, "lv_dec"));
+    expectCharacter(resolveVariable(abap, "lv_type"), 1);
+  });
+
   it("FIND REGEX inline", () => {
     const abap = `
   DATA lv_path TYPE string.
@@ -2368,6 +2505,20 @@ ENDCASE.`;
     expect(identifier?.getType()).to.be.instanceof(Basic.CharacterType);
   });
 
+  it("bit-set inline", () => {
+    const abap = `DATA(foo) = bit-set( 3 ).`;
+    const identifier = resolveVariable(abap, "foo");
+    expect(identifier).to.not.equal(undefined);
+    expect(identifier?.getType()).to.be.instanceof(Basic.XStringType);
+  });
+
+  it("boolx inline", () => {
+    const abap = `DATA(foo) = boolx( bool = 1 = 2 bit = 3 ).`;
+    const identifier = resolveVariable(abap, "foo");
+    expect(identifier).to.not.equal(undefined);
+    expect(identifier?.getType()).to.be.instanceof(Basic.XStringType);
+  });
+
   it("FIND RESULTS inline", () => {
     const abap = `
     DATA lv_string TYPE string.
@@ -2517,13 +2668,13 @@ DATA(sdf) = ref->*-int.`;
     expect(identifier?.getType()).to.be.instanceof(Basic.TableType);
   });
 
-  it("loop at ANY should give ANY", () => {
+  it("loop at ANY TABLE, inline field symbol is typed data", () => {
     const abap = `
     FIELD-SYMBOLS <tab> TYPE ANY TABLE.
     LOOP AT <tab> ASSIGNING FIELD-SYMBOL(<sdf>).
     ENDLOOP.`;
     const identifier = resolveVariable(abap, "<sdf>");
-    expect(identifier?.getType()).to.be.instanceof(Basic.AnyType);
+    expect(identifier?.getType()).to.be.instanceof(Basic.DataType);
   });
 
   it("data reference via NEW", () => {
@@ -2896,12 +3047,12 @@ DATA(res) = val * cha.`;
     expect(identifier!.getType()).to.be.instanceof(Basic.FloatType);
   });
 
-  it("arithmetic, integer stays integer next to a character literal", () => {
+  it("arithmetic, an integer and a character literal give packed", () => {
     const abap = `DATA val TYPE i.
 DATA(res) = val * '0.25'.`;
     const identifier = resolveVariable(abap, "res");
     expect(identifier).to.not.equal(undefined);
-    expect(identifier!.getType()).to.be.instanceof(Basic.IntegerType);
+    expect(identifier!.getType()).to.be.instanceof(Basic.PackedType);
   });
 
   it("arithmetic, packed stays packed next to a character literal", () => {
@@ -3104,6 +3255,12 @@ DATA(res) = cha && cha.`;
   CONVERT UTCLONG ts TIME ZONE 'CET' INTO DATE DATA(date) TIME DATA(time) DAYLIGHT SAVING TIME DATA(dst).`, "dst")?.getType();
     expect(type).to.be.instanceof(Basic.CharacterType);
     expect((type as Basic.CharacterType).getLength()).to.equal(1);
+  });
+
+  it("inline DATA, CONVERT UTCLONG with FRACTIONAL SECONDS", () => {
+    const type = resolveVariable(`DATA ts TYPE utclong.
+  CONVERT UTCLONG ts INTO DATE DATA(date) TIME DATA(time) FRACTIONAL SECONDS DATA(frac) DAYLIGHT SAVING TIME DATA(dst) TIME ZONE sy-zonlo.`, "frac")?.getType();
+    expect(type).to.be.instanceof(Basic.DecFloat34Type);
   });
 
 });
