@@ -22839,6 +22839,36 @@ lt_whole = VALUE ty_t_whole( ( 35 ) ).`;
     expect(issues[0]?.getMessage()).to.equal(undefined);
   });
 
+  it("VALUE typed, text literal rows, error", () => {
+    const abap = types + `
+lt_value = VALUE ty_t_value( ( '500.4' ) ( '499.1' ) ).`;
+    const issues = runProgram(abap);
+    expect(issues[0]?.getMessage()).to.equal("VALUE, source type c LENGTH 5 not compatible with row type p LENGTH 16 DECIMALS 2");
+  });
+
+  it("VALUE #, text literal row into a component, error", () => {
+    const abap = types + `
+DATA ls TYPE ty_s.
+ls-values = VALUE #( ( CONV #( 4 ) ) ( '5.5' ) ).`;
+    const issues = runProgram(abap);
+    expect(issues[0]?.getMessage()).to.equal("VALUE, source type c LENGTH 3 not compatible with row type p LENGTH 16 DECIMALS 2");
+  });
+
+  it("VALUE, CONV of a text literal row, ok", () => {
+    const abap = types + `
+lt_value = VALUE ty_t_value( ( CONV #( '5.5' ) ) ( CONV ty_value( '499.1' ) ) ).`;
+    const issues = runProgram(abap);
+    expect(issues[0]?.getMessage()).to.equal(undefined);
+  });
+
+  it("assignment and APPEND of a text literal to packed, ok", () => {
+    const abap = types + `
+lv_value = '5.5'.
+APPEND '5.5' TO lt_value.`;
+    const issues = runProgram(abap);
+    expect(issues[0]?.getMessage()).to.equal(undefined);
+  });
+
   it("assignment of an integer literal to packed, ok", () => {
     const abap = types + `
 lv_value = 35.

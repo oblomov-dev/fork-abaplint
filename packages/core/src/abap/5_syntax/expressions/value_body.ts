@@ -139,6 +139,13 @@ export class ValueBody {
 // an integer literal given as a row is not converted to a packed row type with decimals
           const message = `VALUE, source type i not compatible with row type ${rowType.toABAP()}`;
           input.issues.push(syntaxIssue(input, s.getFirstToken(), message));
+        } else if (rowType instanceof PackedType
+            && rowType.getDecimals() > 0
+            && sourceType instanceof CharacterType
+            && this.isConstant(s)) {
+// a text literal given as a row is not converted to a packed row type with decimals
+          const message = `VALUE, source type c LENGTH ${sourceType.getLength()} not compatible with row type ${rowType.toABAP()}`;
+          input.issues.push(syntaxIssue(input, s.getFirstToken(), message));
         } else if (rowType instanceof NumericType
             && sourceType instanceof CharacterType
             && this.isConstant(s)) {
