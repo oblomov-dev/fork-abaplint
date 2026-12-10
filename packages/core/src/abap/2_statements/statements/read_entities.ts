@@ -34,7 +34,8 @@ export class ReadEntities implements IStatement {
     const by = seq("BY", EMLEntityPath, fields);
     const sub = seq(alt(all, fields, from, by, byall), result);
     const single = seq("ENTITY", opt("IN LOCAL MODE"), alt(NamespaceSimpleName, EntityAssociation), plus(sub), optPrio(failed), optPrio(reported));
-    return ver(Release.v754, seq("READ", alt(s, single)), {also: AlsoIn.OpenABAP});
+    const operations = seq("ENTITIES OPERATIONS", Source, optPrio(per(failed, reported)));
+    return ver(Release.v754, seq("READ", alt(s, single, operations)), {also: AlsoIn.OpenABAP});
   }
 
 }

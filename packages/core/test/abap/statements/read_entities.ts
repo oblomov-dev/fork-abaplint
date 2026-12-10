@@ -1,4 +1,4 @@
-import {statementType, statementVersionOk} from "../_utils";
+import {statementType, statementVersionFail, statementVersionOk} from "../_utils";
 import {Version} from "../../../src/version";
 import * as Statements from "../../../src/abap/2_statements/statements";
 
@@ -133,6 +133,10 @@ const tests = [
      RESULT lt_val_res
      FAILED ls_val_failed
      REPORTED ls_val_reported.`,
+
+  `READ ENTITIES OPERATIONS lt_operations.`,
+  `READ ENTITIES OPERATIONS lt_operations FAILED DATA(failed) REPORTED DATA(reported).`,
+  `READ ENTITIES OPERATIONS lt_operations REPORTED ls_reported FAILED ls_failed.`,
 ];
 
 statementType(tests, "READ ENTITIES", Statements.ReadEntities);
@@ -142,4 +146,9 @@ statementVersionOk([
     ENTITY ent
     FIELDS ( field ) WITH CORRESPONDING #( keys )
     RESULT DATA(res).`, rel: Version.OpenABAP},
+  {abap: `READ ENTITIES OPERATIONS lt_operations FAILED DATA(failed).`, rel: Version.OpenABAP},
 ], "READ ENTITIES", Statements.ReadEntities);
+
+statementVersionFail([
+  {abap: `READ ENTITIES OPERATIONS lt_operations FAILED DATA(failed).`, rel: Version.v753},
+], "READ ENTITIES");

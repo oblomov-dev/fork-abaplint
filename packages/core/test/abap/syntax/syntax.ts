@@ -16540,6 +16540,24 @@ ENDIF.`;
     }
   });
 
+  it("COMMIT ENTITIES BEGIN, CONVERT KEY and COMMIT ENTITIES END, inline declarations", () => {
+    const abap = `DATA pid TYPE string.
+COMMIT ENTITIES BEGIN RESPONSE OF zi_root FAILED DATA(failed) REPORTED DATA(reported).
+CONVERT KEY OF zi_root FROM pid TO DATA(key).
+COMMIT ENTITIES END.
+IF failed IS INITIAL AND reported IS INITIAL AND key IS INITIAL.
+ENDIF.`;
+    expect(runProgram(abap)[0]?.getMessage()).to.equal(undefined);
+  });
+
+  it("READ ENTITIES OPERATIONS, inline declarations", () => {
+    const abap = `DATA lt_operations TYPE string_table.
+READ ENTITIES OPERATIONS lt_operations FAILED DATA(failed) REPORTED DATA(reported).
+IF failed IS INITIAL AND reported IS INITIAL.
+ENDIF.`;
+    expect(runProgram(abap)[0]?.getMessage()).to.equal(undefined);
+  });
+
   // in a system this is a global class, it is not part of the registry here
   const entityEventHandlerStub = `
 CLASS cl_abap_behavior_event_handler DEFINITION ABSTRACT.

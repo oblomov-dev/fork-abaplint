@@ -1,7 +1,7 @@
 import * as Expressions from "../../2_statements/expressions";
 import {StatementNode} from "../../nodes";
 import {InlineData} from "../expressions/inline_data";
-import {TimeType, DateType, PackedType, CharacterType, UTCLongType, DecFloat34Type} from "../../types/basic";
+import {TimeType, DateType, PackedType, CharacterType, UTCLongType, DecFloat34Type, VoidType} from "../../types/basic";
 import {Source} from "../expressions/source";
 import {Target} from "../expressions/target";
 import {StatementSyntax} from "../_statement_syntax";
@@ -61,6 +61,18 @@ export class Convert implements StatementSyntax {
       } else {
         Target.runSyntax(fractionalTarget, input);
       }
+    }
+
+    if (node.findDirectTokenByText("KEY") !== undefined) {
+      // CONVERT KEY OF bdef FROM pre_key TO key, the type of the key comes from the behavior definition
+      const keyTarget = node.findDirectExpression(Expressions.Target);
+      const inline = keyTarget?.findDirectExpression(Expressions.InlineData);
+      if (inline) {
+        InlineData.runSyntax(inline, input, VoidType.get("ConvertKey"));
+      } else if (keyTarget) {
+        Target.runSyntax(keyTarget, input);
+      }
+      return;
     }
 
     const utclongTarget = node.findExpressionAfterToken("UTCLONG");

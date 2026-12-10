@@ -1,6 +1,6 @@
 import {IStatement} from "./_statement";
-import {seq, alt, per, ver, opt, AlsoIn, verNotLang} from "../combi";
-import {Target, Source} from "../expressions";
+import {seq, alt, per, ver, opt, optPrio, AlsoIn, verNotLang} from "../combi";
+import {Target, Source, NamespaceSimpleName} from "../expressions";
 import {IStatementRunnable} from "../statement_runnable";
 import {Release, LanguageVersion} from "../../../version";
 
@@ -35,7 +35,10 @@ export class Convert implements IStatement {
     const intoUtclong = seq("INTO", per(intoTimeFractional, intoDate));
     const utclong = ver(Release.v754, seq("UTCLONG", Source, per(zone, intoUtclong, daylightTarget)), {also: AlsoIn.OpenABAP});
 
-    return seq("CONVERT", alt(time, date, inv, utclong));
+    // in the long form of COMMIT ENTITIES
+    const key = ver(Release.v754, seq("KEY OF", NamespaceSimpleName, "FROM", optPrio("TEMPORARY"), Source, "TO", Target), {also: AlsoIn.OpenABAP});
+
+    return seq("CONVERT", alt(time, date, inv, utclong, key));
   }
 
 }

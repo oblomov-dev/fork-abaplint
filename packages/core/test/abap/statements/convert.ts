@@ -1,4 +1,4 @@
-import {statementType, statementVersionOk} from "../_utils";
+import {statementType, statementVersionFail, statementVersionOk} from "../_utils";
 import * as Statements from "../../../src/abap/2_statements/statements";
 import {Version} from "../../../src/version";
 
@@ -25,6 +25,10 @@ const tests = [
     FRACTIONAL SECONDS DATA(frac)
     DAYLIGHT SAVING TIME DATA(dst)
     TIME ZONE sy-zonlo.`,
+
+  `CONVERT KEY OF zi_root FROM pid TO DATA(key).`,
+  `CONVERT KEY OF /foo/bar FROM TEMPORARY ls_pre_key TO ls_key.`,
+  `CONVERT KEY OF zi_root FROM <ls_mapped>-%pid TO ls_key.`,
 ];
 
 statementType(tests, "CONVERT", Statements.Convert);
@@ -32,6 +36,11 @@ statementType(tests, "CONVERT", Statements.Convert);
 const versionsOk = [
   {abap: "CONVERT DATE dat TIME tim TIME ZONE tz INTO UTCLONG ts.", rel: Version.OpenABAP},
   {abap: "CONVERT UTCLONG ts TIME ZONE tz INTO DATE ls_result-date TIME ls_result-time DAYLIGHT SAVING TIME ls_result-dst.", rel: Version.OpenABAP},
+  {abap: "CONVERT KEY OF zi_root FROM pid TO key.", rel: Version.OpenABAP},
 ];
 
 statementVersionOk(versionsOk, "CONVERT", Statements.Convert);
+
+statementVersionFail([
+  {abap: "CONVERT KEY OF zi_root FROM pid TO key.", rel: Version.v753},
+], "CONVERT");
